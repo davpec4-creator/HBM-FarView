@@ -18,7 +18,12 @@
     "client.MixinCompatParticle",
     "client.MixinHbmParticleHandlers",
     "client.MixinLevelRendererClouds",
-    "client.MixinLevelRendererRain"
+    "client.MixinLevelRendererRain",
+    "client.MixinNukeScreenEffects",
+    "client.MixinCoolingTowerCreator",
+    "client.MixinWoodBurner",
+    "client.MixinRenderInfoSystem",
+    "client.MixinBlockGasCoal"
   ],
   "injectors": {
     "defaultRequire": 1

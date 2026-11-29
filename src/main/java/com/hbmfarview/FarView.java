@@ -11,14 +11,17 @@ import java.util.Set;
 public final class FarView {
     private static final String[] IDS = {
             "nuke_torex",
+            "entity_effect_torex",
             "cloud_fleija",
             "cloud_solinium",
             "cloud_rainbow",
             "entity_moonstone_blast"
     };
 
+    /** NTM registers the mushroom cloud as entity_effect_torex; nuke_torex is its older name. */
     private static final String[] NUKE_IDS = {
-            "nuke_torex"
+            "nuke_torex",
+            "entity_effect_torex"
     };
 
     private static final String[] MISSILE_IDS = {

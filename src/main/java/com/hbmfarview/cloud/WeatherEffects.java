@@ -24,7 +24,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  * What the player sees under a weather group. Only visual, nothing in the world changes.
  * Under a rain group the vanilla rain is drawn (see MixinLevelRendererRain). Under a fallout group thick dark
  * dust falls around the player and a dark grey fog closes in to a few blocks (falloutFogDistance), also over
- * the sky and the Distant Horizons terrain.
+ * the sky and the Distant Horizons terrain. Under a smog group a light grey haze closes in to 64 blocks.
  */
 @EventBusSubscriber(modid = HbmFarView.MOD_ID, value = Dist.CLIENT)
 public final class WeatherEffects {
@@ -33,6 +33,9 @@ public final class WeatherEffects {
     private static final float FOG_DARKEN = 0.9F;
     private static boolean dhFogFailed;
     private static final float[] FALLOUT_FOG = {0.16F, 0.15F, 0.14F};
+    private static final float SMOG_FOG_DISTANCE = 64.0F;
+    private static final float[] SMOG_FOG = {0.58F, 0.56F, 0.53F};
+    private static final float SMOG_FOG_STRENGTH = 0.6F;
 
     private static ParticleOptions greyDust;
     private static ParticleOptions blackDust;
@@ -119,5 +122,32 @@ public final class WeatherEffects {
         event.setRed(Mth.lerp(t, event.getRed(), FALLOUT_FOG[0]));
         event.setGreen(Mth.lerp(t, event.getGreen(), FALLOUT_FOG[1]));
         event.setBlue(Mth.lerp(t, event.getBlue(), FALLOUT_FOG[2]));
+    }
+
+    /** Under a smog cloud a light grey haze closes in to 64 blocks. */
+    @SubscribeEvent
+    public static void smogFog(ViewportEvent.RenderFog event) {
+        float smog = CloudWeather.localSmog();
+        if (smog <= 0.0F || event.getType() != FogType.NONE || !CloudCompat.enabled()) {
+            return;
+        }
+        float t = smog * smog * (3.0F - 2.0F * smog);
+        float current = Math.max(SMOG_FOG_DISTANCE, event.getFarPlaneDistance());
+        float end = (float) Math.exp(Mth.lerp(t, Math.log(current), Math.log(SMOG_FOG_DISTANCE)));
+        event.setFarPlaneDistance(Math.min(event.getFarPlaneDistance(), end));
+        event.setNearPlaneDistance(Math.min(event.getNearPlaneDistance(), end * 0.1F));
+        event.setFogShape(FogShape.SPHERE);
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void smogFogColor(ViewportEvent.ComputeFogColor event) {
+        float t = CloudWeather.localSmog() * SMOG_FOG_STRENGTH;
+        if (t <= 0.0F || !CloudCompat.enabled()) {
+            return;
+        }
+        event.setRed(Mth.lerp(t, event.getRed(), SMOG_FOG[0]));
+        event.setGreen(Mth.lerp(t, event.getGreen(), SMOG_FOG[1]));
+        event.setBlue(Mth.lerp(t, event.getBlue(), SMOG_FOG[2]));
     }
 }

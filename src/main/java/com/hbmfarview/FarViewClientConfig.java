@@ -28,6 +28,27 @@ public final class FarViewClientConfig {
     private static final ModConfigSpec.BooleanValue BLAST_PUSHES_CLOUDS;
     private static final ModConfigSpec.IntValue BLAST_CLOUD_RADIUS;
     private static final ModConfigSpec.IntValue FALLOUT_MAX_MINUTES;
+    private static final ModConfigSpec.BooleanValue SMOG_CLOUDS;
+
+    private static final ModConfigSpec.BooleanValue BLAST_FLASH;
+    private static final ModConfigSpec.EnumValue<FlashMode> FLASH_MODE;
+    private static final ModConfigSpec.IntValue FLASH_DISTANCE;
+    private static final ModConfigSpec.IntValue CINEMATIC_SECONDS;
+
+    private static final ModConfigSpec.BooleanValue CUSTOM_SMOKE;
+    private static final ModConfigSpec.DoubleValue SMOKE_SIZE;
+    private static final ModConfigSpec.DoubleValue SMOKE_OPACITY;
+    private static final ModConfigSpec.DoubleValue SMOKE_LIFETIME;
+
+    private static final ModConfigSpec.BooleanValue COAL_DUST_EFFECTS;
+    private static final ModConfigSpec.BooleanValue ASBESTOS_EFFECTS;
+    private static final ModConfigSpec.IntValue ASBESTOS_LINGER;
+
+    /** REALISM: flash, dazzle and afterimage like a real one. CINEMATIC: white flash, orange glare, then darkness where only the explosion glows. */
+    public enum FlashMode {
+        REALISM,
+        CINEMATIC
+    }
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -91,6 +112,54 @@ public final class FarViewClientConfig {
         BLAST_CLOUD_RADIUS = builder
                 .comment("Radius in blocks of the clear ring the pressure wave leaves in the clouds.")
                 .defineInRange("blastCloudRadius", 300, 50, 2000);
+        SMOG_CLOUDS = builder
+                .comment("Where NTM chimneys, the blast furnace or wood burners keep smoking, grey smog clouds form above them and drift away with the wind. Under them a light grey haze closes in.")
+                .define("smogClouds", true);
+        builder.pop();
+
+        builder.comment("Effects of a nuclear explosion on the screen. Only visual and only for this player.")
+                .push("explosion");
+        BLAST_FLASH = builder
+                .comment("Far View draws the flash of a nuclear explosion instead of NTM. Turn off to get the original NTM flash back.")
+                .define("blastFlash", true);
+        FLASH_MODE = builder
+                .comment("REALISM: like a real nuclear flash: a short flash and a longer second one, the view stays bleached for a few seconds and an afterimage stays if you looked at it; longer at night. CINEMATIC: a short white flash and an orange glare, then the world goes dark for a few seconds and only the explosion glows.")
+                .defineEnum("flashMode", FlashMode.REALISM);
+        FLASH_DISTANCE = builder
+                .comment("Distance in blocks at which the flash fades out completely. It is full up to 40 % (REALISM) or half (CINEMATIC) of this distance.")
+                .defineInRange("flashDistance", 3000, 200, 10000);
+        CINEMATIC_SECONDS = builder
+                .comment("How many seconds the world stays dark in the CINEMATIC mode.")
+                .defineInRange("cinematicSeconds", 8, 2, 30);
+        builder.pop();
+
+        builder.comment("Smoke of NTM chimneys, the blast furnace and the wood burner. Only visual.")
+                .push("smoke");
+        CUSTOM_SMOKE = builder
+                .comment("Far View draws the smoke of NTM chimneys, the blast furnace and the wood burner: thick rolling puffs that rise, spread and drift with the wind. Turn off to get the NTM smoke back.")
+                .define("customSmoke", true);
+        SMOKE_SIZE = builder
+                .comment("Size of the smoke puffs.")
+                .defineInRange("smokeSize", 1.0, 0.5, 3.0);
+        SMOKE_OPACITY = builder
+                .comment("How solid the smoke is. With 1.0 nothing can be seen through the middle of the plume.")
+                .defineInRange("smokeOpacity", 0.8, 0.2, 1.0);
+        SMOKE_LIFETIME = builder
+                .comment("How long the smoke stays in the air. 1.0 is as long as in NTM.")
+                .defineInRange("smokeLifetime", 1.0, 0.5, 3.0);
+        builder.pop();
+
+        builder.comment("What breathing NTM coal dust or asbestos looks and sounds like. Only visual and only for this player.")
+                .push("breathing");
+        COAL_DUST_EFFECTS = builder
+                .comment("In coal dust: grey dust in the air, dark specks on the screen, a grey fog that lasts 2 seconds after leaving the dust, and a cough when NTM says the dust is being breathed. A mask stops the cough.")
+                .define("coalDustEffects", true);
+        ASBESTOS_EFFECTS = builder
+                .comment("With asbestos: fast heavy breathing, the view darkens at the edges with every breath and faint white fibres float around.")
+                .define("asbestosEffects", true);
+        ASBESTOS_LINGER = builder
+                .comment("How many seconds the asbestos breathing takes to calm down after the last contact.")
+                .defineInRange("asbestosLinger", 5, 1, 30);
         builder.pop();
         SPEC = builder.build();
     }
@@ -174,8 +243,60 @@ public final class FarViewClientConfig {
         return get(BLAST_CLOUD_RADIUS);
     }
 
+    public static boolean smogClouds() {
+        return get(SMOG_CLOUDS);
+    }
+
+    public static boolean blastFlash() {
+        return get(BLAST_FLASH);
+    }
+
+    public static FlashMode flashMode() {
+        return SPEC.isLoaded() ? FLASH_MODE.get() : FLASH_MODE.getDefault();
+    }
+
+    public static int flashDistance() {
+        return get(FLASH_DISTANCE);
+    }
+
+    public static int cinematicSeconds() {
+        return get(CINEMATIC_SECONDS);
+    }
+
+    public static boolean customSmoke() {
+        return get(CUSTOM_SMOKE);
+    }
+
+    public static float smokeSize() {
+        return get(SMOKE_SIZE);
+    }
+
+    public static float smokeOpacity() {
+        return get(SMOKE_OPACITY);
+    }
+
+    public static float smokeLifetime() {
+        return get(SMOKE_LIFETIME);
+    }
+
+    public static boolean coalDustEffects() {
+        return get(COAL_DUST_EFFECTS);
+    }
+
+    public static boolean asbestosEffects() {
+        return get(ASBESTOS_EFFECTS);
+    }
+
+    public static int asbestosLinger() {
+        return get(ASBESTOS_LINGER);
+    }
+
     private static boolean get(ModConfigSpec.BooleanValue value) {
         return !SPEC.isLoaded() || value.get();
+    }
+
+    private static float get(ModConfigSpec.DoubleValue value) {
+        return (float) (double) (SPEC.isLoaded() ? value.get() : value.getDefault());
     }
 
     private static int get(ModConfigSpec.IntValue value) {

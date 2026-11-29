@@ -1,0 +1,16 @@
+{
+  "cough": {
+    "subtitle": "hbm_farview.subtitle.cough",
+    "sounds": [
+      "hbm_farview:cough1",
+      "hbm_farview:cough2",
+      "hbm_farview:cough3"
+    ]
+  },
+  "breath": {
+    "subtitle": "hbm_farview.subtitle.breath",
+    "sounds": [
+      "hbm_farview:breath"
+    ]
+  }
+}

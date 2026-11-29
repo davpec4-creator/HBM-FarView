@@ -5,6 +5,23 @@
   "pages": [
     {
       "type": "patchouli:text",
+      "title": "0.3.0",
+      "text": "Custom smoke for chimneys, the blast furnace and the wood burner. It is drawn as a thick cloud that other clouds do not show through.$(br2)The smoke is blocked by blocks. In a shaft of blocks it rises through the shaft, and it follows ducts and glass tubes to the nearest place where it can go up."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Smog clouds. Where chimneys and burners smoke for a longer time, a grey cloud forms and drifts like the other clouds. Under it a light grey haze limits the view to about 64 blocks.$(br2)It can be turned off with smogClouds in the client config."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Coal dust. Grey dust hangs in the air. When you breathe it, irregular dark specks slide down the screen, a fog stays for 2 seconds after you leave, and you cough. A mask stops the cough, not the effect on the screen.$(br2)Asbestos. A breathing sound, a small camera nod, a vignette and white ash particles. The effect fades out slowly (asbestosLinger in the config, 5 seconds by default)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "New commands:$(br)/farview test coaldust [seconds]$(br)/farview test asbestos [seconds]$(br)/farview weather smog$(br2)test and weather need permission level 2 (cheats). Without it only config is shown.$(br2)Fixed: Distant Horizons clouds now change colour at once after sleeping or /time set, instead of slowly turning from black to white."
+    },
+    {
+      "type": "patchouli:text",
       "title": "0.2.9",
       "text": "Custom 3D clouds ..."
     },

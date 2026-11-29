@@ -50,6 +50,7 @@ final class DhClouds {
     private static final int RECOLORS_PER_FRAME = 6;
     private static final long ACTIVE_NANOS = 500_000_000L;
     private static final float COLOR_STEP = 2.0F / 255.0F;
+    private static final float COLOR_JUMP = 0.08F;
     /** How long a replaced tile stays visible, so the new one is uploaded before the old one goes. */
     private static final long RETIRE_NANOS = 250_000_000L;
 
@@ -67,6 +68,7 @@ final class DhClouds {
     private static double wind;
     private static double cloudY;
     private static Vec3 cloudColor = new Vec3(1.0, 1.0, 1.0);
+    private static Vec3 lastColor = cloudColor;
 
     private DhClouds() {
     }
@@ -382,9 +384,14 @@ final class DhClouds {
 
     /**
      * Day, night and rain change the cloud color; a few tiles are recolored per frame. Tiles near a lightning
-     * flash are recolored at once, so the flash is not late.
+     * flash are recolored at once, so the flash is not late. When the color jumps (sleeping through the night,
+     * /time set), all tiles are recolored in the same frame, so no dark tiles are left in a bright sky.
      */
     private static void recolor() {
+        boolean jump = Math.abs(cloudColor.x - lastColor.x) > COLOR_JUMP || Math.abs(cloudColor.y - lastColor.y) > COLOR_JUMP
+                || Math.abs(cloudColor.z - lastColor.z) > COLOR_JUMP;
+        lastColor = cloudColor;
+        int limit = jump ? Integer.MAX_VALUE : RECOLORS_PER_FRAME;
         int done = 0;
         for (Tile tile : TILES.values()) {
             if (tile.group == null) {
@@ -396,7 +403,7 @@ final class DhClouds {
                 tile.group.triggerBoxChange();
                 continue;
             }
-            if (done >= RECOLORS_PER_FRAME) {
+            if (done >= limit) {
                 continue;
             }
             Vec3 c = tile.appliedColor;

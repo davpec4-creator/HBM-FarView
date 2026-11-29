@@ -21,7 +21,7 @@ import java.util.Set;
  * connected layer; after the rain they break apart again, step by step. Both speeds are in the config.
  *
  * Groups are large areas of closed, darker clouds: rain groups (dark grey, rain below, lightning flashes) and
- * fallout groups (black, falling dust below). Groups sit in cloud space, so they drift with the wind.
+ * fallout groups (black, falling dust below), smog groups (grey, over working machines). Groups sit in cloud space, so they drift with the wind.
  * Rain groups appear on their own; where and when is computed from the game time, so every player in a world
  * sees the same ones. Fallout groups appear after a nuclear explosion, downwind of it, for a configured time.
  *
@@ -31,6 +31,7 @@ import java.util.Set;
 public final class CloudWeather {
     public static final int RAIN = 0;
     public static final int FALLOUT = 1;
+    public static final int SMOG = 2;
     static final int TINT_MAX = 16;
 
     private static final int STEPS = 12;
@@ -38,6 +39,15 @@ public final class CloudWeather {
     private static final double GROUP_CLOSING = 0.34;
     private static final int RAIN_TINT = 7;
     private static final int FALLOUT_TINT = 16;
+    private static final int SMOG_TINT = 11;
+
+    private static final int SMOKE_REGION = 64;
+    private static final double SMOKE_DECAY = 0.97;
+    private static final double SMOKE_THRESHOLD = 150.0;
+    private static final int SMOG_EVERY = 1200;
+    private static final int SMOG_LIFE = 4800;
+    private static final int SMOG_FADE = 600;
+    private static final int MAX_SMOG_GROUPS = 40;
 
     private static final int FADE_TICKS = 1200;
     private static final int COMMAND_FADE_TICKS = 200;
@@ -57,6 +67,8 @@ public final class CloudWeather {
     private static final Map<Long, Group> GROUPS = new HashMap<>();
     private static final List<FalloutEvent> EVENTS = new ArrayList<>();
     private static final List<Group> COMMAND_GROUPS = new ArrayList<>();
+    private static final List<Group> SMOG_GROUPS = new ArrayList<>();
+    private static final Map<Long, double[]> SMOKE = new HashMap<>();
     private static final Map<Long, Long> SUPPRESSED = new HashMap<>();
     private static final Set<Integer> SEEN_NUKES = new HashSet<>();
     private static final List<double[]> FLASHES = new ArrayList<>();
@@ -69,6 +81,8 @@ public final class CloudWeather {
     private static int commandCount;
     private static double localRain;
     private static double localFallout;
+    private static double localSmog;
+    private static int smogCount;
 
     private CloudWeather() {
     }
@@ -169,7 +183,7 @@ public final class CloudWeather {
         int tint = 0;
         for (Group group : active) {
             if (group.contains(cellX, cellZ)) {
-                int max = group.type == FALLOUT ? FALLOUT_TINT : RAIN_TINT;
+                int max = group.type == FALLOUT ? FALLOUT_TINT : group.type == SMOG ? SMOG_TINT : RAIN_TINT;
                 tint = Math.max(tint, (int) Math.round(group.step / (double) STEPS * group.falloff(cellX, cellZ) * max));
             }
         }
@@ -213,12 +227,54 @@ public final class CloudWeather {
         return (float) localFallout;
     }
 
+    /** Strength of the smog where the player is, 0 to 1. */
+    public static float localSmog() {
+        return (float) localSmog;
+    }
+
+    // ---- smog ----
+
+    /**
+     * Smoke came out of a machine at this place. Smoke is counted per area of 64 blocks and slowly forgotten;
+     * where enough of it keeps coming, a grey smog cloud forms above it every minute. The clouds drift away
+     * with the wind like all the others, so a working factory leaves a grey trail across the sky.
+     */
+    public static void smoke(double worldX, double worldZ, float amount) {
+        if (!FarViewClientConfig.smogClouds() || !CloudCompat.enabled()) {
+            return;
+        }
+        long key = mix(Math.floorDiv(Mth.floor(worldX), SMOKE_REGION), Math.floorDiv(Mth.floor(worldZ), SMOKE_REGION));
+        double[] area = SMOKE.computeIfAbsent(key, k -> new double[]{0.0, worldX, worldZ, -SMOG_EVERY});
+        area[0] += amount;
+        area[1] = worldX;
+        area[2] = worldZ;
+    }
+
+    private static void tickSmoke() {
+        Iterator<double[]> it = SMOKE.values().iterator();
+        while (it.hasNext()) {
+            double[] area = it.next();
+            area[0] *= SMOKE_DECAY;
+            if (area[0] < 1.0) {
+                it.remove();
+                continue;
+            }
+            if (area[0] >= SMOKE_THRESHOLD && time - (long) area[3] >= SMOG_EVERY && SMOG_GROUPS.size() < MAX_SMOG_GROUPS) {
+                area[3] = time;
+                long id = mix(0x5306, ++smogCount) ^ 0x6E6EL;
+                double radius = (8 + RANDOM.nextInt(5)) * CloudRenderer.CELL;
+                SMOG_GROUPS.add(new Group(id, SMOG, area[1] - wind(time), area[2], radius, time, time + SMOG_LIFE, SMOG_FADE));
+            }
+        }
+        SMOG_GROUPS.removeIf(group -> time >= group.end);
+    }
+
     // ---- commands ----
 
     /** Puts a group of the given type over the player; it comes in within a few seconds. */
     public static void spawnOverPlayer(int type, double worldX, double worldZ) {
         int minutes = type == FALLOUT ? FarViewClientConfig.falloutMinMinutes() + RANDOM.nextInt(FarViewClientConfig.falloutMaxMinutes() - FarViewClientConfig.falloutMinMinutes() + 1) : 10;
-        double radius = (type == FALLOUT ? 24 : 36) * CloudRenderer.CELL;
+        double radius = (type == FALLOUT ? 24 : type == SMOG ? 12 : 36) * CloudRenderer.CELL;
         long id = mix(0x5EED, ++commandCount) ^ 0x2C2C;
         COMMAND_GROUPS.add(new Group(id, type, worldX - wind(time), worldZ, radius, time, time + minutes * 1200L, COMMAND_FADE_TICKS));
         refresh(Mth.floor((worldX - wind(time)) / CloudRenderer.CELL), Mth.floor(worldZ / CloudRenderer.CELL));
@@ -228,6 +284,8 @@ public final class CloudWeather {
     public static void clearGroups() {
         EVENTS.clear();
         COMMAND_GROUPS.clear();
+        SMOG_GROUPS.clear();
+        SMOKE.clear();
         for (Group group : GROUPS.values()) {
             SUPPRESSED.put(group.id, group.end);
             if (group.end > time + COMMAND_FADE_TICKS) {
@@ -243,6 +301,8 @@ public final class CloudWeather {
         GROUPS.clear();
         EVENTS.clear();
         COMMAND_GROUPS.clear();
+        SMOG_GROUPS.clear();
+        SMOKE.clear();
         SUPPRESSED.clear();
         SEEN_NUKES.clear();
         FLASHES.clear();
@@ -251,6 +311,7 @@ public final class CloudWeather {
         rainStep = 0;
         localRain = 0.0;
         localFallout = 0.0;
+        localSmog = 0.0;
     }
 
     /** A nuclear explosion was seen. Decides once whether it brings fallout and plans its groups. */
@@ -327,6 +388,7 @@ public final class CloudWeather {
         }
 
         if (gameTime % REFRESH_TICKS == 0) {
+            tickSmoke();
             refresh(camCellX, camCellZ);
         }
 
@@ -384,6 +446,9 @@ public final class CloudWeather {
         }
         COMMAND_GROUPS.removeIf(group -> time >= group.end);
         for (Group group : COMMAND_GROUPS) {
+            wanted.put(group.id, group);
+        }
+        for (Group group : SMOG_GROUPS) {
             wanted.put(group.id, group);
         }
         SUPPRESSED.values().removeIf(until -> until < time);
@@ -449,6 +514,7 @@ public final class CloudWeather {
     private static void local(long gameTime, double camCloudX, double camY, double camZ, double cloudY) {
         double rainTarget = 0.0;
         double falloutTarget = 0.0;
+        double smogTarget = 0.0;
         if (camY < cloudY + 24.0) {
             int cellX = Mth.floor(camCloudX / CloudRenderer.CELL);
             int cellZ = Mth.floor(camZ / CloudRenderer.CELL);
@@ -459,6 +525,8 @@ public final class CloudWeather {
                 double value = group.strength(gameTime) * group.falloff(cellX, cellZ);
                 if (group.type == RAIN) {
                     rainTarget = Math.max(rainTarget, value);
+                } else if (group.type == SMOG) {
+                    smogTarget = Math.max(smogTarget, value);
                 } else {
                     falloutTarget = Math.max(falloutTarget, value);
                 }
@@ -466,6 +534,10 @@ public final class CloudWeather {
         }
         localRain += (rainTarget - localRain) * 0.05;
         localFallout += (falloutTarget - localFallout) * 0.05;
+        localSmog += (smogTarget - localSmog) * 0.05;
+        if (localSmog < 0.001) {
+            localSmog = 0.0;
+        }
         if (localRain < 0.001) {
             localRain = 0.0;
         }
