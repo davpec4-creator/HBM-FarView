@@ -24,7 +24,8 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  * What the player sees under a weather group. Only visual, nothing in the world changes.
  * Under a rain group the vanilla rain is drawn (see MixinLevelRendererRain). Under a fallout group thick dark
  * dust falls around the player and a dark grey fog closes in to a few blocks (falloutFogDistance), also over
- * the sky and the Distant Horizons terrain. Under a smog group a light grey haze closes in to 64 blocks.
+ * the sky and the Distant Horizons terrain. Under a smog group a light grey haze closes in to 64 blocks, and the
+ * Distant Horizons terrain fades into it too.
  */
 @EventBusSubscriber(modid = HbmFarView.MOD_ID, value = Dist.CLIENT)
 public final class WeatherEffects {
@@ -53,7 +54,7 @@ public final class WeatherEffects {
 
     static void tick(Minecraft mc, ClientLevel level) {
         float fallout = CloudWeather.localFallout();
-        dhFog(fallout);
+        dhFog(fallout, CloudCompat.enabled() ? CloudWeather.localSmog() : 0.0F);
         ParticleStatus particles = mc.options.particles().get();
         if (fallout <= 0.0F || particles == ParticleStatus.MINIMAL) {
             return;
@@ -98,15 +99,15 @@ public final class WeatherEffects {
 
     /** Gives Distant Horizons its own fog back, for example when the player leaves the world. */
     static void reset() {
-        dhFog(0.0F);
+        dhFog(0.0F, 0.0F);
     }
 
-    private static void dhFog(float fallout) {
+    private static void dhFog(float fallout, float smog) {
         if (dhFogFailed || !CloudCompat.dhLoaded()) {
             return;
         }
         try {
-            DhFalloutFog.update(fallout);
+            DhFalloutFog.update(fallout, smog);
         } catch (Throwable t) {
             dhFogFailed = true;
         }

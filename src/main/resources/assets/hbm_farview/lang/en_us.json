@@ -48,5 +48,13 @@
   "hbm_farview.command.test.asbestos": "Asbestos effects for %s seconds.",
   "hbm_farview.command.test.seconds": "Give the time in seconds, for example 5s.",
   "hbm_farview.subtitle.cough": "Player coughs",
-  "hbm_farview.subtitle.breath": "Player breathes heavily"
+  "hbm_farview.subtitle.breath": "Player breathes heavily",
+  "hbm_farview.configuration.heat": "Heat",
+  "hbm_farview.configuration.heatGlow": "Heater Glow",
+  "hbm_farview.configuration.heatScreenEffects": "Heat Screen Effects",
+  "hbm_farview.configuration.heatGlowStrength": "Heater Glow Strength",
+  "hbm_farview.configuration.heatGlowSize": "Heater Glow Size",
+  "hbm_farview.configuration.heatReach": "Heat Reach",
+  "hbm_farview.configuration.heatScreenStrength": "Heat Screen Strength",
+  "hbm_farview.command.test.heat": "Heat effects for %s seconds."
 }

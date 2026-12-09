@@ -54,12 +54,13 @@ public final class CloudCompat {
     }
 
     /**
-     * Distant Horizons switches the vanilla clouds to Off. With the custom clouds on, that Off is treated
-     * as On, so the close clouds are still drawn by the normal renderer.
+     * Distant Horizons switches the vanilla clouds to Off, and the setting stays Off when Distant Horizons is later
+     * turned off or removed. With the custom clouds on, that Off is always treated as On; the custom clouds are
+     * switched off with their own setting (customClouds) instead.
      */
     public static CloudStatus overrideOff(CloudStatus original) {
         drawnByDh();
-        if (original == CloudStatus.OFF && dhLoaded() && enabled()) {
+        if (original == CloudStatus.OFF && enabled()) {
             return CloudStatus.FAST;
         }
         return original;

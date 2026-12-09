@@ -44,6 +44,13 @@ public final class FarViewClientConfig {
     private static final ModConfigSpec.BooleanValue ASBESTOS_EFFECTS;
     private static final ModConfigSpec.IntValue ASBESTOS_LINGER;
 
+    private static final ModConfigSpec.BooleanValue HEAT_GLOW;
+    private static final ModConfigSpec.BooleanValue HEAT_SCREEN_EFFECTS;
+    private static final ModConfigSpec.DoubleValue HEAT_GLOW_STRENGTH;
+    private static final ModConfigSpec.DoubleValue HEAT_GLOW_SIZE;
+    private static final ModConfigSpec.DoubleValue HEAT_REACH;
+    private static final ModConfigSpec.DoubleValue HEAT_SCREEN_STRENGTH;
+
     /** REALISM: flash, dazzle and afterimage like a real one. CINEMATIC: white flash, orange glare, then darkness where only the explosion glows. */
     public enum FlashMode {
         REALISM,
@@ -62,7 +69,7 @@ public final class FarViewClientConfig {
                 .comment("Draw the missile smoke from far away. Beyond 350 blocks it is thinner and the puffs are larger.")
                 .define("missileSmoke", true);
         CUSTOM_CLOUDS = builder
-                .comment("Replace the vanilla clouds with the Far View clouds. Turn off to get the original clouds back.")
+                .comment("Replace the vanilla clouds with the Far View clouds. They show even when the vanilla Clouds setting is Off (Distant Horizons switches it off). Turn off to get the original clouds back.")
                 .define("customClouds", true);
 
         builder.comment("Weather of the Far View clouds. Only visual and only for this player; the world does not change.")
@@ -160,6 +167,28 @@ public final class FarViewClientConfig {
         ASBESTOS_LINGER = builder
                 .comment("How many seconds the asbestos breathing takes to calm down after the last contact.")
                 .defineInRange("asbestosLinger", 5, 1, 30);
+        builder.pop();
+
+        builder.comment("Heat of the NTM heaters and hot NTM machines, of lit furnaces, smokers and blast furnaces, and of lava, fire, campfires and magma blocks. Only visual.")
+                .push("heat");
+        HEAT_GLOW = builder
+                .comment("Hot heaters glow red to orange. The more heat they hold, the stronger the glow.")
+                .define("heatGlow", true);
+        HEAT_GLOW_STRENGTH = builder
+                .comment("How bright the glow of a hot heater is.")
+                .defineInRange("heatGlowStrength", 1.0, 0.1, 2.0);
+        HEAT_GLOW_SIZE = builder
+                .comment("How far the glow spreads from the middle of the heater's top. 1.0 reaches the edges.")
+                .defineInRange("heatGlowSize", 1.0, 0.2, 1.0);
+        HEAT_SCREEN_EFFECTS = builder
+                .comment("Near a hot heater or on top of it the air shimmers on the screen and the edges of the view turn red to orange.")
+                .define("heatScreenEffects", true);
+        HEAT_REACH = builder
+                .comment("How far the heat is felt. 1.0 is up to 6 blocks from a fully hot heater and 5 blocks from lava.")
+                .defineInRange("heatReach", 1.0, 0.25, 4.0);
+        HEAT_SCREEN_STRENGTH = builder
+                .comment("How strong the shimmer and the red edges of the view are.")
+                .defineInRange("heatScreenStrength", 1.0, 0.1, 2.0);
         builder.pop();
         SPEC = builder.build();
     }
@@ -289,6 +318,30 @@ public final class FarViewClientConfig {
 
     public static int asbestosLinger() {
         return get(ASBESTOS_LINGER);
+    }
+
+    public static boolean heatGlow() {
+        return get(HEAT_GLOW);
+    }
+
+    public static boolean heatScreenEffects() {
+        return get(HEAT_SCREEN_EFFECTS);
+    }
+
+    public static float heatGlowStrength() {
+        return get(HEAT_GLOW_STRENGTH);
+    }
+
+    public static float heatGlowSize() {
+        return get(HEAT_GLOW_SIZE);
+    }
+
+    public static float heatReach() {
+        return get(HEAT_REACH);
+    }
+
+    public static float heatScreenStrength() {
+        return get(HEAT_SCREEN_STRENGTH);
     }
 
     private static boolean get(ModConfigSpec.BooleanValue value) {

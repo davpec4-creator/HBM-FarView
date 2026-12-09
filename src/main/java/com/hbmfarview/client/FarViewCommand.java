@@ -3,6 +3,7 @@ package com.hbmfarview.client;
 import com.hbmfarview.HbmFarView;
 import com.hbmfarview.cloud.CloudWeather;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -21,7 +22,7 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
  * /farview config opens the same config screen as the button in the mod list.
  * /farview weather fallout|rain|smog puts a fallout, rain or smog group over the player, /farview weather clear removes
  * the groups. These only change the clouds this player sees.
- * /farview test coaldust|asbestos [seconds] shows the breathing effects, for example "/farview test coaldust 5s".
+ * /farview test coaldust|asbestos|heat [seconds] shows the breathing or heat effects, for example "/farview test coaldust 5s".
  * test and weather are only offered to players with cheat rights; without them only config is left.
  */
 @EventBusSubscriber(modid = HbmFarView.MOD_ID, value = Dist.CLIENT)
@@ -42,14 +43,9 @@ public final class FarViewCommand {
                 }))
                 .then(Commands.literal("test")
                         .requires(FarViewCommand::canCheat)
-                        .then(Commands.literal("coaldust")
-                                .executes(context -> test(context, true, DEFAULT_TEST_SECONDS))
-                                .then(Commands.argument("seconds", StringArgumentType.word())
-                                        .executes(context -> test(context, true, seconds(context)))))
-                        .then(Commands.literal("asbestos")
-                                .executes(context -> test(context, false, DEFAULT_TEST_SECONDS))
-                                .then(Commands.argument("seconds", StringArgumentType.word())
-                                        .executes(context -> test(context, false, seconds(context))))))
+                        .then(testEffect("coaldust"))
+                        .then(testEffect("asbestos"))
+                        .then(testEffect("heat")))
                 .then(Commands.literal("weather")
                         .requires(FarViewCommand::canCheat)
                         .then(Commands.literal("fallout").executes(context -> spawn(context, CloudWeather.FALLOUT, "fallout")))
@@ -67,13 +63,24 @@ public final class FarViewCommand {
         return source.hasPermission(CHEAT_LEVEL);
     }
 
-    private static int test(CommandContext<CommandSourceStack> context, boolean coal, int seconds) {
+    private static LiteralArgumentBuilder<CommandSourceStack> testEffect(String name) {
+        return Commands.literal(name)
+                .executes(context -> test(context, name, DEFAULT_TEST_SECONDS))
+                .then(Commands.argument("seconds", StringArgumentType.word())
+                        .executes(context -> test(context, name, seconds(context))));
+    }
+
+    private static int test(CommandContext<CommandSourceStack> context, String name, int seconds) {
         if (seconds <= 0) {
             context.getSource().sendFailure(Component.translatable("hbm_farview.command.test.seconds"));
             return 0;
         }
-        BreathEffects.test(coal, seconds);
-        context.getSource().sendSuccess(() -> Component.translatable("hbm_farview.command.test." + (coal ? "coaldust" : "asbestos"), seconds), false);
+        switch (name) {
+            case "coaldust" -> BreathEffects.test(true, seconds);
+            case "asbestos" -> BreathEffects.test(false, seconds);
+            default -> HeatEffects.test(seconds);
+        }
+        context.getSource().sendSuccess(() -> Component.translatable("hbm_farview.command.test." + name, seconds), false);
         return 1;
     }
 

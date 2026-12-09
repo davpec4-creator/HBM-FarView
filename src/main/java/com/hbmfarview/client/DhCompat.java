@@ -9,8 +9,11 @@ import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Distant Horizons support. Every call into Distant Horizons classes goes through here, so nothing of it is loaded
@@ -19,6 +22,9 @@ import java.util.Map;
  * Without a shader pack the depth of the Distant Horizons terrain is written before entities are drawn
  * (see DhDepthPass), so hills hide the cloud pixel by pixel. With a shader pack that is not possible, and the cloud
  * is only hidden as a whole when terrain covers it completely (see DhOcclusion).
+ *
+ * The terrain check reads Distant Horizons data, which can take long or wait for Distant Horizons while it is
+ * generating that area. It therefore runs on its own thread; drawing uses the last finished result and never waits.
  */
 public final class DhCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -30,10 +36,16 @@ public final class DhCompat {
     private static final double MIN_DISTANCE = 128.0;
     private static final double[] SAMPLE_HEIGHTS = {8.0, 64.0, 160.0, 320.0};
 
-    private static final Map<Integer, Entry> CACHE = new HashMap<>();
+    private static final Map<Integer, Entry> CACHE = new ConcurrentHashMap<>();
+    private static final Set<Integer> PENDING = ConcurrentHashMap.newKeySet();
+    private static final ExecutorService OCCLUSION_THREAD = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "HBM Far View DH terrain check");
+        thread.setDaemon(true);
+        return thread;
+    });
     private static Boolean loaded;
     private static boolean depthFailed;
-    private static boolean occlusionFailed;
+    private static volatile boolean occlusionFailed;
 
     private static long lastCheck;
     private static boolean fadeOn;
@@ -99,16 +111,29 @@ public final class DhCompat {
         if (now - lastDepthPass < CHECK_NANOS) {
             return false;
         }
-        Entry entry = CACHE.get(entity.getId());
+        int id = entity.getId();
+        Entry entry = CACHE.get(id);
         if (entry != null && now - entry.time() < OCCLUSION_NANOS) {
             return entry.hidden();
         }
-        if (CACHE.size() > 64) {
-            CACHE.clear();
+        if (PENDING.add(id)) {
+            if (CACHE.size() > 64) {
+                CACHE.clear();
+            }
+            String dimension = entity.level().dimension().location().getPath();
+            double x = entity.getX();
+            double y = entity.getY();
+            double z = entity.getZ();
+            OCCLUSION_THREAD.execute(() -> {
+                try {
+                    boolean hidden = coveredByTerrain(dimension, x, y, z, camX, camY, camZ);
+                    CACHE.put(id, new Entry(System.nanoTime(), hidden));
+                } finally {
+                    PENDING.remove(id);
+                }
+            });
         }
-        boolean hidden = coveredByTerrain(entity, camX, camY, camZ);
-        CACHE.put(entity.getId(), new Entry(now, hidden));
-        return hidden;
+        return entry != null && entry.hidden();
     }
 
     public static void reset() {
@@ -116,7 +141,12 @@ public final class DhCompat {
         lastCheck = 0L;
         if (isLoaded() && !occlusionFailed) {
             try {
-                DhOcclusion.clearCache();
+                OCCLUSION_THREAD.execute(() -> {
+                    try {
+                        DhOcclusion.clearCache();
+                    } catch (Throwable ignored) {
+                    }
+                });
             } catch (Throwable ignored) {
             }
         }
@@ -126,17 +156,16 @@ public final class DhCompat {
         LOGGER.warn("[HBM Far View] {}", message);
     }
 
-    private static boolean coveredByTerrain(Entity entity, double camX, double camY, double camZ) {
-        double dx = entity.getX() - camX;
-        double dz = entity.getZ() - camZ;
+    private static boolean coveredByTerrain(String dimension, double x, double y, double z,
+                                            double camX, double camY, double camZ) {
+        double dx = x - camX;
+        double dz = z - camZ;
         if (Math.sqrt(dx * dx + dz * dz) < MIN_DISTANCE) {
             return false;
         }
-        String dimension = entity.level().dimension().location().getPath();
         try {
             for (double height : SAMPLE_HEIGHTS) {
-                if (!DhOcclusion.isBlocked(dimension, camX, camY, camZ,
-                        entity.getX(), entity.getY() + height, entity.getZ())) {
+                if (!DhOcclusion.isBlocked(dimension, camX, camY, camZ, x, y + height, z)) {
                     return false;
                 }
             }
